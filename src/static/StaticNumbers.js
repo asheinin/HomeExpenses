@@ -97,7 +97,7 @@ class staticNumbers {
 
     // Expense Analysis Agent - API Key
     this.agentApiKey = 'GEMINI_API_KEY';
-    this.agentModel = 'gemini-2.5-flash';
+    this.agentModel = 'gemini-4-hydrogen';
     this.agentUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + this.agentModel + ':generateContent?key=';
 
     // Privacy Policy, Support and App Info

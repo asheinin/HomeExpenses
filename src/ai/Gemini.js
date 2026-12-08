@@ -14,7 +14,8 @@ function callGemini(prompt) {
         return null;
     }
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+    const myNumbers = new staticNumbers();
+    const url = myNumbers.agentUrl + apiKey;
 
     const payload = {
         contents: [
@@ -25,10 +26,10 @@ function callGemini(prompt) {
             }
         ],
         generationConfig: {
-            temperature: 0.7,
-            topK: 40,
-            topP: 0.95,
-            maxOutputTokens: 1024,
+            thinkingConfig: {
+                thinkingLevel: "low"
+            },
+            maxOutputTokens: 8192
         }
     };
 
@@ -48,8 +49,17 @@ function callGemini(prompt) {
             return null;
         }
 
-        if (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts[0]) {
-            return json.candidates[0].content.parts[0].text;
+        const parts = (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts) || [];
+        const text = parts
+            .filter(p => !p.thought)
+            .map(p => p.text || "")
+            .join("")
+            .replace(/^```html\s*/i, "")
+            .replace(/```\s*$/i, "")
+            .trim();
+
+        if (text) {
+            return text;
         } else {
             console.error("Unexpected Gemini API response format: " + JSON.stringify(json));
             return null;
