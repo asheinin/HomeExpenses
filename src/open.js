@@ -186,7 +186,7 @@ function open() {
   ui.createMenu('AI playground')
     .addItem("Run Expense Analysis Agent", "runExpenseAnalysisAgent")
     .addSeparator()
-    .addItem("Set Gemini API Key", "setGeminiApiKey")
+    .addItem("AI Settings", "showAISettingsDialog")
     .addToUi();
 
 
