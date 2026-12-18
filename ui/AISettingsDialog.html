@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <base target="_top">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #667eea;
+      --primary-dark: #764ba2;
+      --text: #333;
+      --text-light: #666;
+      --bg: #f8f9fa;
+      --card-bg: #fff;
+      --error: #d93025;
+      --success: #188038;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      margin: 0;
+      padding: 0;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    .form-container {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+      border: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-light);
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    input[type="password"],
+    input[type="text"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 14px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      box-sizing: border-box;
+      font-family: inherit;
+      background-color: white;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.12);
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--text-light);
+      margin-top: 5px;
+    }
+
+    .status {
+      font-size: 12px;
+      margin-bottom: 12px;
+      min-height: 16px;
+    }
+
+    .status.error {
+      color: var(--error);
+    }
+
+    .status.success {
+      color: var(--success);
+    }
+
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    button {
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-secondary {
+      background: #eee;
+      color: var(--text);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: white;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="form-container">
+    <div class="form-group">
+      <label for="apiKeyInput">Gemini API Key</label>
+      <input type="password" id="apiKeyInput" placeholder="Paste your Gemini API key">
+    </div>
+
+    <div class="form-group">
+      <label for="modelSelect">Agent Model</label>
+      <select id="modelSelect"></select>
+      <div class="hint" id="modelHint">Loading models…</div>
+    </div>
+
+    <div class="status" id="statusMsg"></div>
+
+    <div class="actions">
+      <button type="button" class="btn-secondary" onclick="google.script.host.close()">Cancel</button>
+      <button type="button" class="btn-primary" id="saveBtn" onclick="save()">Save</button>
+    </div>
+  </div>
+
+  <script>
+    let currentModel = "";
+
+    function populateModels(models, selected, sourceLabel) {
+      const select = document.getElementById("modelSelect");
+      const list = Array.isArray(models) ? models.slice() : [];
+      if (selected && !list.includes(selected)) {
+        list.unshift(selected);
+      }
+      select.innerHTML = "";
+      list.forEach(m => {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        if (m === selected) opt.selected = true;
+        select.appendChild(opt);
+      });
+      document.getElementById("modelHint").textContent = sourceLabel;
+    }
+
+    function refreshModelsFromApi() {
+      google.script.run
+        .withSuccessHandler(res => {
+          const selected = document.getElementById("modelSelect").value || currentModel;
+          const label = res.source === "api"
+            ? "Loaded live models from Gemini API."
+            : "Using default model list (save an API key to load live models).";
+          populateModels(res.models, selected, label);
+        })
+        .withFailureHandler(() => {
+          document.getElementById("modelHint").textContent = "Using default model list.";
+        })
+        .getAvailableGeminiModels();
+    }
+
+    google.script.run
+      .withSuccessHandler(settings => {
+        currentModel = settings.model;
+        document.getElementById("apiKeyInput").value = settings.apiKey || "";
+        populateModels(settings.models, currentModel, "Refreshing models…");
+        refreshModelsFromApi();
+      })
+      .getAISettings();
+
+    function save() {
+      const btn = document.getElementById("saveBtn");
+      const status = document.getElementById("statusMsg");
+      const apiKey = document.getElementById("apiKeyInput").value.trim();
+      const model = document.getElementById("modelSelect").value;
+
+      btn.disabled = true;
+      status.textContent = "Saving…";
+      status.className = "status";
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          if (res.success) {
+            status.textContent = res.message;
+            status.className = "status success";
+            setTimeout(() => google.script.host.close(), 700);
+          } else {
+            status.textContent = res.message;
+            status.className = "status error";
+          }
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          status.textContent = err.message;
+          status.className = "status error";
+        })
+        .saveAISettings(apiKey, model);
+    }
+  </script>
+</body>
+
+</html>
